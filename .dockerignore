@@ -1,0 +1,6 @@
+.git
+.env
+.env.*
+/peeringdb-mcp
+.go
+docs

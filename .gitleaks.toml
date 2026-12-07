@@ -1,0 +1,9 @@
+# Secret scan configuration for the "gitleaks" CI job. All default rules apply.
+
+[extend]
+useDefault = true
+
+# The placeholder bearer token of the tests.
+[[allowlists]]
+regexTarget = "secret"
+regexes = ['''^0123456789abcdef$''']

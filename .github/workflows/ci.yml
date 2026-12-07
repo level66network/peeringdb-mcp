@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: read
+
+jobs:
+  gitleaks:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      # Scans the whole history. gitleaks reports "no leaks" when git fails, and
+      # sees only part of the history in a shallow clone: fail in both cases.
+      - name: Scan the git history for secrets
+        env:
+          IMAGE: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+        run: |
+          test "$(git rev-parse --is-shallow-repository)" = false
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo:ro" "$IMAGE" \
+            git --config /repo/.gitleaks.toml --redact --verbose --exit-code 1 /repo
+
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - run: make lint vuln test build
+
+  publish:
+    needs: [gitleaks, check]
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    concurrency:
+      group: publish-${{ github.ref }}
+    env:
+      IMAGE: ghcr.io/level66network/peeringdb-mcp
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A version tag publishes that version, main publishes latest.
+      - id: image
+        run: |
+          short="${GITHUB_SHA::8}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then
+            [[ "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a version tag: $GITHUB_REF_NAME"; exit 1; }
+            name="$GITHUB_REF_NAME"
+            version="$GITHUB_REF_NAME"
+          else
+            name=latest
+            version="$short"
+          fi
+          {
+            echo "version=$version"
+            echo "tags=$IMAGE:$short,$IMAGE:$name"
+          } >> "$GITHUB_OUTPUT"
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64,linux/arm64
+          build-args: VERSION=${{ steps.image.outputs.version }}
+          tags: ${{ steps.image.outputs.tags }}
+          push: true

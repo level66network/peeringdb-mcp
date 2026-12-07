@@ -1,0 +1,8 @@
+/peeringdb-mcp
+*.out
+.env
+.env.*
+*.pem
+*.key
+credentials.json
+/.go/
