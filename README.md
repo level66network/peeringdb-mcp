@@ -32,6 +32,9 @@ docker run --rm -p 127.0.0.1:8080:8080 \
 HTTP clients send `Authorization: Bearer <MCP_AUTH_TOKEN>` and their key in
 `X-PeeringDB-API-Key`. Or build the binary with `make build`.
 
+Images are tagged `latest` and, for releases, `vYY.MM.XX` (year, month,
+number).
+
 ## Tools
 
 | Tool | Answer |
