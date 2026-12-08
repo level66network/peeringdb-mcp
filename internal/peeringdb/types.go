@@ -65,3 +65,20 @@ type Contact struct {
 	Phone string `json:"phone"`
 	URL   string `json:"url"`
 }
+
+// Facility is a data centre, with how much PeeringDB lists there.
+type Facility struct {
+	ID        int    `json:"id"`
+	Name      string `json:"name"`
+	City      string `json:"city"`
+	Country   string `json:"country"`
+	Networks  int    `json:"net_count"`
+	Carriers  int    `json:"carrier_count"`
+	Exchanges int    `json:"ix_count"`
+}
+
+// Carrier is a transport or fibre provider.
+type Carrier struct {
+	ID   int    `json:"id"`
+	Name string `json:"name"`
+}

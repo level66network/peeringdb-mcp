@@ -44,8 +44,10 @@ number).
 | `common_exchanges` | Exchanges two networks share |
 | `common_facilities` | Facilities two networks share |
 | `lookup_ix` | Exchange details |
-| `ix_members` | Members of an exchange |
+| `ix_members` | Members of an exchange, optionally largest port capacity first |
 | `search` | Networks and exchanges by name |
+| `search_facilities` | Data centres by name, city or country, most networks first |
+| `facility_presence` | Carriers and networks in one data centre |
 | `network_contacts` | A network's contacts |
 
 ## Configuration

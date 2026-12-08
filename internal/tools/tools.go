@@ -21,6 +21,10 @@ type API interface {
 	SearchNetworks(ctx context.Context, text string) ([]peeringdb.Network, error)
 	SearchExchanges(ctx context.Context, text string) ([]peeringdb.Exchange, error)
 	Contacts(ctx context.Context, netID int) ([]peeringdb.Contact, error)
+	Facilities(ctx context.Context, query peeringdb.FacilityQuery) ([]peeringdb.Facility, error)
+	Facility(ctx context.Context, id int) (peeringdb.Facility, error)
+	NetworksAt(ctx context.Context, facID int) ([]peeringdb.Presence, error)
+	CarriersAt(ctx context.Context, facID int) ([]peeringdb.Carrier, error)
 }
 
 type Options struct {
@@ -29,7 +33,7 @@ type Options struct {
 
 var Names = []string{
 	"lookup_network", "network_exchanges", "common_exchanges", "common_facilities", "lookup_ix", "ix_members",
-	"search", "network_contacts",
+	"search", "search_facilities", "facility_presence", "network_contacts",
 }
 
 const (
@@ -63,18 +67,36 @@ func Register(server *mcp.Server, api API, options Options) {
 		"The networks connected to one internet exchange according to PeeringDB, with their port speeds and "+
 			"peering IP addresses. Give asn to check one network at this exchange; for all exchanges of a network "+
 			"use network_exchanges. A cut list gives next_offset; pass it as offset for the rest. "+
-			"For only the member count use lookup_ix.",
+			"For only the member count use lookup_ix. For the largest members first, by port capacity at this "+
+			"exchange, give sort capacity.",
 		h.ixMembers)
 	add(server, "search",
 		"Search PeeringDB for networks and internet exchanges by name, to get their AS number or ix_id. "+
 			"With an AS number or ix_id already known use lookup_network or lookup_ix.",
 		h.search)
+	addFacilityTools(server, h)
 	if !options.DisableContacts {
 		add(server, "network_contacts",
 			"The contacts of a network that PeeringDB shows to your API key, by AS number: who to reach for "+
 				"operations, peering or abuse. For the network's other data use lookup_network.",
 			h.networkContacts)
 	}
+}
+
+// addFacilityTools registers the tools about one data centre or a place.
+func addFacilityTools(server *mcp.Server, h handlers) {
+	add(server, "search_facilities",
+		"Facilities (data centres) in PeeringDB by name, city or country, those with the most networks first, "+
+			"with the number of networks, carriers and internet exchanges at each. Use it to find the important "+
+			"data centres of a place or to get a fac_id for facility_presence. "+
+			"A cut list gives next_offset; pass it as offset for the rest.",
+		h.searchFacilities)
+	add(server, "facility_presence",
+		"Who is present at one facility according to PeeringDB, by fac_id: all carriers (fibre and transport "+
+			"providers) and the networks, by AS number. Get the fac_id from search_facilities; for the facilities "+
+			"two networks share use common_facilities. A cut list of networks gives next_offset; pass it as "+
+			"offset for the rest.",
+		h.facilityPresence)
 }
 
 // addPairTools registers the tools that compare two networks.
