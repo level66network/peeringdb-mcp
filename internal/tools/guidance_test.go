@@ -59,6 +59,7 @@ func TestSchemasCarryRanges(t *testing.T) {
 		"asn":       {1.0, 4294967295.0},
 		"other_asn": {1.0, 4294967295.0},
 		"ix_id":     {0.0, nil},
+		"fac_id":    {1.0, nil},
 		"limit":     {0.0, nil},
 		"offset":    {0.0, nil},
 	}
@@ -75,7 +76,7 @@ func TestSchemasCarryRanges(t *testing.T) {
 			}
 		}
 	}
-	if seen != 19 {
+	if seen != 30 {
 		t.Errorf("numeric arguments = %d", seen)
 	}
 }
@@ -85,6 +86,8 @@ func TestArgumentsAreDescribed(t *testing.T) {
 	for name, fallback := range map[string]string{
 		"network_exchanges": "default 100", "common_exchanges": "default 100", "common_facilities": "default 100",
 		"ix_members": "default 100", "search": "default 20",
+		"search_facilities": "default 20", "facility_presence": "default 100",
+		"network_facilities": "default 100", "ix_facilities": "default 100",
 	} {
 		text := listed[name].InputSchema.Properties["limit"].Description
 		for _, part := range []string{"1-500", "larger values are reduced to 500", fallback} {
@@ -93,7 +96,10 @@ func TestArgumentsAreDescribed(t *testing.T) {
 			}
 		}
 	}
-	for _, name := range []string{"network_exchanges", "common_exchanges", "common_facilities", "ix_members"} {
+	for _, name := range []string{
+		"network_exchanges", "common_exchanges", "common_facilities", "ix_members", "search_facilities", "facility_presence",
+		"network_facilities", "ix_facilities",
+	} {
 		if text := listed[name].InputSchema.Properties["offset"].Description; !strings.Contains(text, "next_offset") {
 			t.Errorf("%s offset: %q", name, text)
 		}
@@ -108,6 +114,7 @@ func TestArgumentsAreDescribed(t *testing.T) {
 	}
 	for _, name := range []string{
 		"lookup_network", "network_exchanges", "common_exchanges", "common_facilities", "ix_members", "network_contacts",
+		"network_facilities",
 	} {
 		if text := listed[name].InputSchema.Properties["asn"].Description; !strings.Contains(text, "64500, not AS64500") {
 			t.Errorf("%s asn: %q", name, text)
@@ -129,14 +136,18 @@ func TestArgumentsAreDescribed(t *testing.T) {
 
 func TestDescriptionsSayWhichToolToUse(t *testing.T) {
 	others := map[string][]string{
-		"lookup_network":    {"search", "network_exchanges"},
-		"network_exchanges": {"ix_members", "common_exchanges"},
-		"common_exchanges":  {"network_exchanges", "common_facilities"},
-		"common_facilities": {"common_exchanges", "data centres", "cross-connect"},
-		"lookup_ix":         {"search", "ix_members"},
-		"ix_members":        {"network_exchanges", "lookup_ix"},
-		"search":            {"lookup_network", "lookup_ix"},
-		"network_contacts":  {"lookup_network"},
+		"lookup_network":     {"search", "network_exchanges"},
+		"network_exchanges":  {"ix_members", "common_exchanges"},
+		"common_exchanges":   {"network_exchanges", "common_facilities"},
+		"common_facilities":  {"common_exchanges", "data centres", "cross-connect"},
+		"lookup_ix":          {"search", "ix_members"},
+		"ix_members":         {"network_exchanges", "lookup_ix", "capacity"},
+		"search":             {"lookup_network", "lookup_ix"},
+		"network_contacts":   {"lookup_network"},
+		"search_facilities":  {"facility_presence", "data centres"},
+		"facility_presence":  {"search_facilities", "common_facilities", "carriers", "exchanges"},
+		"network_facilities": {"common_facilities", "network_exchanges"},
+		"ix_facilities":      {"ix_members", "facility_presence"},
 	}
 	for name, tool := range listTools(t, tools.Options{}) {
 		for _, part := range append([]string{"PeeringDB"}, others[name]...) {

@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -439,5 +440,38 @@ func TestFacilitiesOfPairAsksOnceForBothNetworks(t *testing.T) {
 	want := "fields=fac_id%2Clocal_asn%2Cname%2Ccity%2Ccountry&net__asn__in=64500%2C64501"
 	if request.URL.Path != "/api/netfac" || request.URL.RawQuery != want {
 		t.Errorf("request = %s", request.URL)
+	}
+}
+
+func TestFacilityQueries(t *testing.T) {
+	client, fake, _ := setup(t, `{"data":[{"id":1,"carrier_id":3,"ix_id":3,"local_asn":64500,"name":"x"}]}`)
+	ctx := keyed("k")
+	_, err1 := client.Facilities(ctx, peeringdb.FacilityQuery{Name: "ex", City: "Berlin", Country: "DE"})
+	_, err2 := client.NetworksAt(ctx, 4)
+	_, err3 := client.CarriersAt(ctx, 4)
+	_, err4 := client.FacilitiesOfNetwork(ctx, 64500)
+	_, err5 := client.FacilitiesOfExchange(ctx, 31)
+	_, err6 := client.ExchangesAt(ctx, 60)
+	if err := errors.Join(err1, err2, err3, err4, err5, err6); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, request := range fake.requests {
+		query := request.URL.Query()
+		query.Del("fields")
+		got = append(got, request.URL.Path+"?"+query.Encode())
+	}
+	want := []string{
+		"/api/fac?city__contains=Berlin&country=DE&name_search=ex",
+		"/api/netfac?fac_id=4",
+		"/api/carrierfac?fac_id=4",
+		"/api/carrier?id__in=3",
+		"/api/netfac?net__asn=64500",
+		"/api/ixfac?ix_id=31",
+		"/api/ixfac?fac_id=60",
+		"/api/ix?id__in=3",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("requests = %q", got)
 	}
 }

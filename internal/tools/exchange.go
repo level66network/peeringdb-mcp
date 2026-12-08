@@ -1,6 +1,7 @@
 package tools
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -11,7 +12,11 @@ import (
 	"github.com/level66network/peeringdb-mcp/internal/peeringdb"
 )
 
-const maxCandidates = 10
+const (
+	maxCandidates = 10
+	sortASN       = "asn"
+	sortCapacity  = "capacity"
+)
 
 type ixInput struct {
 	IXID int    `json:"ix_id,omitempty" jsonschema:"PeeringDB ID of the exchange, as search returns it; 0 or left out to use name"`
@@ -26,6 +31,7 @@ type ixOutput struct {
 type membersInput struct {
 	ixInput
 	ASN    *uint32 `json:"asn,omitempty" jsonschema:"list only this network, given as a bare AS number: 64500, not AS64500"`
+	Sort   string  `json:"sort,omitempty" jsonschema:"asn (default) or capacity: most port capacity at this exchange first"`
 	Limit  int     `json:"limit,omitempty" jsonschema:"most members to list, 1-500, larger values are reduced to 500, default 100 (also for 0)"`
 	Offset int     `json:"offset,omitempty" jsonschema:"members to skip: the next_offset of a cut answer; default 0"`
 }
@@ -38,8 +44,10 @@ type membersOutput struct {
 }
 
 type member struct {
-	ASN   uint32        `json:"asn"`
-	Name  string        `json:"name"`
+	ASN  uint32 `json:"asn"`
+	Name string `json:"name"`
+	// Speed is in Mbit/s.
+	Speed int           `json:"speed_total"`
 	Ports []portDetails `json:"ports"`
 }
 
@@ -132,25 +140,38 @@ func (h handlers) ixMembers(ctx context.Context, in membersInput) (membersOutput
 		return none, err
 	}
 	grouped := byASN(ports, only)
-	listed, shown := paginate(slices.Sorted(maps.Keys(grouped)), in.Offset,
+	listed, shown := paginate(ordered(grouped, in.Sort), in.Offset,
 		bounded(in.Limit, defaultLimit), ", or give asn for one network")
 	out.listPage = shown
 	out.Members, err = h.members(ctx, listed, grouped)
 	return out, err
 }
 
+// ordered lists the networks by AS number, or by capacity, largest first.
+func ordered(ports map[uint32][]portDetails, by string) []uint32 {
+	asns := slices.Sorted(maps.Keys(ports))
+	if by == sortCapacity {
+		slices.SortStableFunc(asns, func(a, b uint32) int { return cmp.Compare(capacity(ports[b]), capacity(ports[a])) })
+	}
+	return asns
+}
+
+func capacity(ports []portDetails) int {
+	total := 0
+	for _, port := range ports {
+		total += port.Speed
+	}
+	return total
+}
+
 func (h handlers) members(ctx context.Context, asns []uint32, ports map[uint32][]portDetails) ([]member, error) {
-	networks, err := h.api.Networks(ctx, asns)
+	names, err := h.names(ctx, asns)
 	if err != nil {
 		return nil, err
 	}
-	names := map[uint32]string{}
-	for _, network := range networks {
-		names[network.ASN] = network.Name
-	}
 	members := make([]member, len(asns))
 	for i, asn := range asns {
-		members[i] = member{ASN: asn, Name: names[asn], Ports: ports[asn]}
+		members[i] = member{ASN: asn, Name: names[asn], Speed: capacity(ports[asn]), Ports: ports[asn]}
 	}
 	return members, nil
 }

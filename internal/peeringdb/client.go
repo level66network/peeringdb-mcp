@@ -24,7 +24,7 @@ const (
 	requestTimeout   = time.Minute
 	// maxLoggedBytes is how much of the answer to a failed request is logged.
 	maxLoggedBytes = 500
-	asnBatch       = 150
+	idBatch        = 150
 )
 
 var (
@@ -89,7 +89,7 @@ func (c *Client) Network(ctx context.Context, asn uint32) (Network, error) {
 // Networks fills in only AS number and name.
 func (c *Client) Networks(ctx context.Context, asns []uint32) ([]Network, error) {
 	var networks []Network
-	for batch := range slices.Chunk(asns, asnBatch) {
+	for batch := range slices.Chunk(asns, idBatch) {
 		numbers := make([]string, len(batch))
 		for i, asn := range batch {
 			numbers[i] = strconv.FormatUint(uint64(asn), 10)

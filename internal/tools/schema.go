@@ -32,6 +32,10 @@ func constrain(name string, property *jsonschema.Schema) {
 		property.Minimum, property.Maximum = jsonschema.Ptr(1.0), jsonschema.Ptr(float64(math.MaxUint32))
 	case "ix_id", "limit", "offset":
 		property.Minimum = jsonschema.Ptr(0.0)
+	case "fac_id":
+		property.Minimum = jsonschema.Ptr(1.0)
+	case "sort":
+		property.Enum = []any{sortASN, sortCapacity}
 	case "kind":
 		property.Enum = []any{kindNetwork, kindExchange}
 	}

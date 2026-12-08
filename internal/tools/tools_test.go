@@ -22,6 +22,17 @@ type fakeAPI struct {
 	presences []peeringdb.Presence
 	exchanges []peeringdb.Exchange
 	contacts  []peeringdb.Contact
+	// facilities are all in PeeringDB, atFacility and carriers belong to
+	// facility 4, facilityQuery holds the last facility search.
+	facilities    []peeringdb.Facility
+	atFacility    []peeringdb.Presence
+	carriers      []peeringdb.Carrier
+	facilityQuery peeringdb.FacilityQuery
+	// netFacilities belong to AS64500, ixFacilities to exchange 1 and
+	// atExchanges to facility 4.
+	netFacilities []peeringdb.Presence
+	ixFacilities  []peeringdb.IXLink
+	atExchanges   []peeringdb.Exchange
 	// asked holds the AS numbers of the last Networks call.
 	asked []uint32
 	// requests names the calls of Networks, PortsOfPair and FacilitiesOfPair.
@@ -125,6 +136,57 @@ func (f *fakeAPI) Contacts(_ context.Context, id int) ([]peeringdb.Contact, erro
 	return f.contacts, f.err
 }
 
+func (f *fakeAPI) Facilities(_ context.Context, query peeringdb.FacilityQuery) ([]peeringdb.Facility, error) {
+	f.facilityQuery = query
+	return slices.Clone(f.facilities), f.err
+}
+
+func (f *fakeAPI) Facility(_ context.Context, id int) (peeringdb.Facility, error) {
+	i := slices.IndexFunc(f.facilities, func(x peeringdb.Facility) bool { return x.ID == id })
+	if f.err == nil && i < 0 {
+		return peeringdb.Facility{}, fmt.Errorf("peeringdb fac: %w", peeringdb.ErrNotFound)
+	}
+	if f.err != nil {
+		return peeringdb.Facility{}, f.err
+	}
+	return f.facilities[i], nil
+}
+
+func (f *fakeAPI) NetworksAt(_ context.Context, id int) ([]peeringdb.Presence, error) {
+	if id != 4 {
+		return nil, f.err
+	}
+	return f.atFacility, f.err
+}
+
+func (f *fakeAPI) CarriersAt(_ context.Context, id int) ([]peeringdb.Carrier, error) {
+	if id != 4 {
+		return nil, f.err
+	}
+	return slices.Clone(f.carriers), f.err
+}
+
+func (f *fakeAPI) FacilitiesOfNetwork(_ context.Context, asn uint32) ([]peeringdb.Presence, error) {
+	if asn != 64500 {
+		return nil, f.err
+	}
+	return slices.Clone(f.netFacilities), f.err
+}
+
+func (f *fakeAPI) FacilitiesOfExchange(_ context.Context, id int) ([]peeringdb.IXLink, error) {
+	if id != 1 {
+		return nil, f.err
+	}
+	return slices.Clone(f.ixFacilities), f.err
+}
+
+func (f *fakeAPI) ExchangesAt(_ context.Context, id int) ([]peeringdb.Exchange, error) {
+	if id != 4 {
+		return nil, f.err
+	}
+	return slices.Clone(f.atExchanges), f.err
+}
+
 func contains(name, text string) bool {
 	return strings.Contains(strings.ToLower(name), strings.ToLower(text))
 }
@@ -221,14 +283,18 @@ type args = map[string]any
 
 // calls holds one valid call per tool.
 var calls = map[string]args{
-	"lookup_network":    {"asn": 64500},
-	"network_exchanges": {"asn": 64500},
-	"common_exchanges":  {"asn": 64500, "other_asn": 64501},
-	"common_facilities": {"asn": 64500, "other_asn": 64501},
-	"lookup_ix":         {"ix_id": 1},
-	"ix_members":        {"name": "Empty IX"},
-	"search":            {"text": "net"},
-	"network_contacts":  {"asn": 64500},
+	"lookup_network":     {"asn": 64500},
+	"network_exchanges":  {"asn": 64500},
+	"common_exchanges":   {"asn": 64500, "other_asn": 64501},
+	"common_facilities":  {"asn": 64500, "other_asn": 64501},
+	"lookup_ix":          {"ix_id": 1},
+	"ix_members":         {"name": "Empty IX"},
+	"search":             {"text": "net"},
+	"network_contacts":   {"asn": 64500},
+	"search_facilities":  {"city": "Berlin"},
+	"facility_presence":  {"fac_id": 4},
+	"network_facilities": {"asn": 64500},
+	"ix_facilities":      {"ix_id": 1},
 }
 
 func TestEveryToolIsListedAndReadOnly(t *testing.T) {
@@ -254,7 +320,7 @@ func TestDisableContactsRemovesTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Tools) != 7 || slices.ContainsFunc(result.Tools, func(tool *mcp.Tool) bool { return tool.Name == "network_contacts" }) {
+	if len(result.Tools) != 11 || slices.ContainsFunc(result.Tools, func(tool *mcp.Tool) bool { return tool.Name == "network_contacts" }) {
 		t.Errorf("tools = %d", len(result.Tools))
 	}
 }

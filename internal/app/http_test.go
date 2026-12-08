@@ -149,7 +149,7 @@ func TestStdioUsesEnvironmentKey(t *testing.T) {
 }
 
 func TestDisableContacts(t *testing.T) {
-	for disabled, want := range map[bool]int{false: 8, true: 7} {
+	for disabled, want := range map[bool]int{false: 12, true: 11} {
 		server, err := app.NewServer(app.Config{URL: "https://peeringdb.invalid", DisableContacts: disabled}, "test")
 		if err != nil {
 			t.Fatal(err)
