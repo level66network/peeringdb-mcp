@@ -28,6 +28,11 @@ type fakeAPI struct {
 	atFacility    []peeringdb.Presence
 	carriers      []peeringdb.Carrier
 	facilityQuery peeringdb.FacilityQuery
+	// netFacilities belong to AS64500, ixFacilities to exchange 1 and
+	// atExchanges to facility 4.
+	netFacilities []peeringdb.Presence
+	ixFacilities  []peeringdb.IXLink
+	atExchanges   []peeringdb.Exchange
 	// asked holds the AS numbers of the last Networks call.
 	asked []uint32
 	// requests names the calls of Networks, PortsOfPair and FacilitiesOfPair.
@@ -161,6 +166,27 @@ func (f *fakeAPI) CarriersAt(_ context.Context, id int) ([]peeringdb.Carrier, er
 	return slices.Clone(f.carriers), f.err
 }
 
+func (f *fakeAPI) FacilitiesOfNetwork(_ context.Context, asn uint32) ([]peeringdb.Presence, error) {
+	if asn != 64500 {
+		return nil, f.err
+	}
+	return slices.Clone(f.netFacilities), f.err
+}
+
+func (f *fakeAPI) FacilitiesOfExchange(_ context.Context, id int) ([]peeringdb.IXLink, error) {
+	if id != 1 {
+		return nil, f.err
+	}
+	return slices.Clone(f.ixFacilities), f.err
+}
+
+func (f *fakeAPI) ExchangesAt(_ context.Context, id int) ([]peeringdb.Exchange, error) {
+	if id != 4 {
+		return nil, f.err
+	}
+	return slices.Clone(f.atExchanges), f.err
+}
+
 func contains(name, text string) bool {
 	return strings.Contains(strings.ToLower(name), strings.ToLower(text))
 }
@@ -257,16 +283,18 @@ type args = map[string]any
 
 // calls holds one valid call per tool.
 var calls = map[string]args{
-	"lookup_network":    {"asn": 64500},
-	"network_exchanges": {"asn": 64500},
-	"common_exchanges":  {"asn": 64500, "other_asn": 64501},
-	"common_facilities": {"asn": 64500, "other_asn": 64501},
-	"lookup_ix":         {"ix_id": 1},
-	"ix_members":        {"name": "Empty IX"},
-	"search":            {"text": "net"},
-	"network_contacts":  {"asn": 64500},
-	"search_facilities": {"city": "Berlin"},
-	"facility_presence": {"fac_id": 4},
+	"lookup_network":     {"asn": 64500},
+	"network_exchanges":  {"asn": 64500},
+	"common_exchanges":   {"asn": 64500, "other_asn": 64501},
+	"common_facilities":  {"asn": 64500, "other_asn": 64501},
+	"lookup_ix":          {"ix_id": 1},
+	"ix_members":         {"name": "Empty IX"},
+	"search":             {"text": "net"},
+	"network_contacts":   {"asn": 64500},
+	"search_facilities":  {"city": "Berlin"},
+	"facility_presence":  {"fac_id": 4},
+	"network_facilities": {"asn": 64500},
+	"ix_facilities":      {"ix_id": 1},
 }
 
 func TestEveryToolIsListedAndReadOnly(t *testing.T) {
@@ -292,7 +320,7 @@ func TestDisableContactsRemovesTool(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(result.Tools) != 9 || slices.ContainsFunc(result.Tools, func(tool *mcp.Tool) bool { return tool.Name == "network_contacts" }) {
+	if len(result.Tools) != 11 || slices.ContainsFunc(result.Tools, func(tool *mcp.Tool) bool { return tool.Name == "network_contacts" }) {
 		t.Errorf("tools = %d", len(result.Tools))
 	}
 }

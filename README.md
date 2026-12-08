@@ -39,7 +39,7 @@ number).
 
 | Tool | Answer |
 |---|---|
-| `lookup_network` | Network details and peering policy |
+| `lookup_network` | Network details, peering policy and how current the data is |
 | `network_exchanges` | A network's exchange ports |
 | `common_exchanges` | Exchanges two networks share |
 | `common_facilities` | Facilities two networks share |
@@ -47,7 +47,9 @@ number).
 | `ix_members` | Members of an exchange, optionally largest port capacity first |
 | `search` | Networks and exchanges by name |
 | `search_facilities` | Data centres by name, city or country, most networks first |
-| `facility_presence` | Carriers and networks in one data centre |
+| `facility_presence` | Carriers, exchanges and networks in one data centre |
+| `network_facilities` | Data centres of one network |
+| `ix_facilities` | Data centres of one exchange |
 | `network_contacts` | A network's contacts |
 
 ## Configuration

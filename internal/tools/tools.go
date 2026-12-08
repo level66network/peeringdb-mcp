@@ -25,6 +25,9 @@ type API interface {
 	Facility(ctx context.Context, id int) (peeringdb.Facility, error)
 	NetworksAt(ctx context.Context, facID int) ([]peeringdb.Presence, error)
 	CarriersAt(ctx context.Context, facID int) ([]peeringdb.Carrier, error)
+	ExchangesAt(ctx context.Context, facID int) ([]peeringdb.Exchange, error)
+	FacilitiesOfNetwork(ctx context.Context, asn uint32) ([]peeringdb.Presence, error)
+	FacilitiesOfExchange(ctx context.Context, ixID int) ([]peeringdb.IXLink, error)
 }
 
 type Options struct {
@@ -33,7 +36,8 @@ type Options struct {
 
 var Names = []string{
 	"lookup_network", "network_exchanges", "common_exchanges", "common_facilities", "lookup_ix", "ix_members",
-	"search", "search_facilities", "facility_presence", "network_contacts",
+	"search", "search_facilities", "facility_presence", "network_facilities", "ix_facilities",
+	"network_contacts",
 }
 
 const (
@@ -49,7 +53,8 @@ func Register(server *mcp.Server, api API, options Options) {
 	server.AddReceivingMiddleware(normalizeKind)
 	add(server, "lookup_network",
 		"One network in PeeringDB by AS number: name, type, website, peering policy, recommended IPv4 and IPv6 "+
-			"prefix limits, AS-SET and traffic level. If you only have a name, use search first. "+
+			"prefix limits, AS-SET, traffic level and ratio, peering requirements, number of exchanges and facilities, "+
+			"and when the data last changed. If you only have a name, use search first. "+
 			"For its exchange connections use network_exchanges.",
 		h.lookupNetwork)
 	add(server, "network_exchanges",
@@ -93,10 +98,20 @@ func addFacilityTools(server *mcp.Server, h handlers) {
 		h.searchFacilities)
 	add(server, "facility_presence",
 		"Who is present at one facility according to PeeringDB, by fac_id: all carriers (fibre and transport "+
-			"providers) and the networks, by AS number. Get the fac_id from search_facilities; for the facilities "+
+			"providers), all internet exchanges and the networks, by AS number. Get the fac_id from search_facilities; for the facilities "+
 			"two networks share use common_facilities. A cut list of networks gives next_offset; pass it as "+
 			"offset for the rest.",
 		h.facilityPresence)
+	add(server, "network_facilities",
+		"The facilities (data centres) one network is listed as present in, according to PeeringDB, by AS number. "+
+			"For those two networks share use common_facilities; for its exchange ports use network_exchanges. "+
+			"A cut list gives next_offset; pass it as offset for the rest.",
+		h.networkFacilities)
+	add(server, "ix_facilities",
+		"The facilities (data centres) where one internet exchange is present according to PeeringDB, by ix_id or "+
+			"name: where you can connect to it. For its members use ix_members; for what else is in one of these "+
+			"facilities use facility_presence. A cut list gives next_offset; pass it as offset for the rest.",
+		h.ixFacilities)
 }
 
 // addPairTools registers the tools that compare two networks.

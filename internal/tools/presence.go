@@ -40,8 +40,10 @@ type presenceInput struct {
 
 type presenceOutput struct {
 	facility
-	CarriersTotal int       `json:"carriers_total"`
-	Carriers      []carrier `json:"carriers"`
+	CarriersTotal  int           `json:"carriers_total"`
+	Carriers       []carrier     `json:"carriers"`
+	ExchangesTotal int           `json:"exchanges_total"`
+	Exchanges      []exchangeHit `json:"exchanges"`
 	// The page is that of the networks.
 	listPage
 	Networks []networkHit `json:"networks"`
@@ -113,6 +115,10 @@ func (h handlers) facilityPresence(ctx context.Context, in presenceInput) (prese
 		return none, err
 	}
 	out.CarriersTotal = len(out.Carriers)
+	if out.Exchanges, err = h.exchangesAt(ctx, in.FacID); err != nil {
+		return none, err
+	}
+	out.ExchangesTotal = len(out.Exchanges)
 	presences, err := h.api.NetworksAt(ctx, in.FacID)
 	if err != nil {
 		return none, err
@@ -137,6 +143,19 @@ func (h handlers) carriersAt(ctx context.Context, facID int) ([]carrier, error) 
 	}
 	slices.SortFunc(carriers, func(a, b carrier) int { return cmp.Compare(a.Name, b.Name) })
 	return carriers, err
+}
+
+// exchangesAt lists every exchange, as even large facilities have few.
+func (h handlers) exchangesAt(ctx context.Context, facID int) ([]exchangeHit, error) {
+	found, err := h.api.ExchangesAt(ctx, facID)
+	hits := make([]exchangeHit, len(found))
+	for i, e := range found {
+		hits[i] = exchangeHit{IXID: e.ID, Name: e.Name, City: e.City, Country: e.Country}
+	}
+	slices.SortFunc(hits, func(a, b exchangeHit) int {
+		return cmp.Or(cmp.Compare(a.Name, b.Name), cmp.Compare(a.IXID, b.IXID))
+	})
+	return hits, err
 }
 
 // named adds the names to AS numbers, keeping their order.

@@ -21,6 +21,14 @@ type NetworkInfo struct {
 	PolicyLocations string   `json:"policy_locations"`
 	LookingGlass    string   `json:"looking_glass"`
 	RouteServer     string   `json:"route_server"`
+	Ratio           string   `json:"info_ratio"`
+	RatioRequired   bool     `json:"policy_ratio"`
+	Contracts       string   `json:"policy_contracts"`
+	Exchanges       int      `json:"ix_count"`
+	Facilities      int      `json:"fac_count"`
+	Updated         string   `json:"updated" jsonschema:"when the network record last changed"`
+	PortsUpdated    string   `json:"netixlan_updated" jsonschema:"when the exchange ports last changed"`
+	SitesUpdated    string   `json:"netfac_updated" jsonschema:"when the list of facilities last changed"`
 }
 
 type Port struct {
@@ -81,4 +89,14 @@ type Facility struct {
 type Carrier struct {
 	ID   int    `json:"id"`
 	Name string `json:"name"`
+}
+
+// IXLink says that an exchange is present in a facility, whose name and place it
+// carries.
+type IXLink struct {
+	IXID       int    `json:"ix_id"`
+	FacilityID int    `json:"fac_id"`
+	Name       string `json:"name"`
+	City       string `json:"city"`
+	Country    string `json:"country"`
 }
