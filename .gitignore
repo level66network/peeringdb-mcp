@@ -6,3 +6,4 @@
 *.key
 credentials.json
 /.go/
+/dist/
