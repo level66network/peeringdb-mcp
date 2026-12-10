@@ -69,9 +69,10 @@ The server sends at most 38 requests a minute per key, below
 [PeeringDB's limit of 40](https://docs.peeringdb.com/howto/work_within_peeringdbs_query_limits/).
 Answers are cached in memory for 15 minutes, separately for each key.
 
-These limits are per key. Whoever can reach the HTTP server can rotate made-up
-keys, send unlimited requests from its address and occupy all request slots, so
-restrict who can connect.
+These limits are per key. At most 1024 keys are tracked at once, and new ones are
+refused beyond that until others have been idle for a minute. Whoever can reach
+the HTTP server can still rotate made-up keys, send requests from its address
+and occupy all 8 request slots, so restrict who can connect.
 
 ## Security
 
