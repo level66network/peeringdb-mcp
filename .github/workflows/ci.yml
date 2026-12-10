@@ -83,7 +83,7 @@ jobs:
           tags: ${{ steps.image.outputs.tags }}
           push: true
 
-  # Linux binaries for a version tag, attached to its GitHub release.
+  # Binaries for a version tag, attached to its GitHub release.
   release:
     needs: [gitleaks, check]
     if: github.event_name == 'push' && github.ref_type == 'tag'

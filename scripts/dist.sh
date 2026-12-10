@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the Linux release archives and their checksums into dist/.
+# Builds the release archives and their checksums into dist/.
 # Usage: scripts/dist.sh VERSION
 set -eu
 
@@ -10,10 +10,12 @@ cd "$root"
 rm -rf dist
 mkdir dist
 
-for arch in amd64 arm64; do
-	stage="dist/${name}_${version}_linux_${arch}"
+for target in linux/amd64 linux/arm64 darwin/arm64; do
+	os=${target%/*}
+	arch=${target#*/}
+	stage="dist/${name}_${version}_${os}_${arch}"
 	mkdir "$stage"
-	CGO_ENABLED=0 GOOS=linux GOARCH=$arch go build -trimpath \
+	CGO_ENABLED=0 GOOS=$os GOARCH=$arch go build -trimpath \
 		-ldflags "-s -w -X main.version=$version" -o "$stage/$name" .
 	cp LICENSE THIRD_PARTY_NOTICES "$stage/"
 	# A fixed order, owner and time keep the archive the same for the same build.
