@@ -18,8 +18,9 @@ import (
 
 const (
 	// maxConcurrentRequests bounds the calls in flight, each of which may hold
-	// a large answer from PeeringDB.
-	maxConcurrentRequests = 32
+	// a large answer from PeeringDB. Eight of the largest answers, held as text
+	// and as decoded values, stay within the memory of the pod.
+	maxConcurrentRequests = 8
 	// maxCallsPerKey keeps one user from taking all of those.
 	maxCallsPerKey = 4
 	// callTimeout bounds one call, including the time its queries wait their turn.

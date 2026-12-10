@@ -3,6 +3,7 @@ package peeringdb_test
 import (
 	"context"
 	"errors"
+	"fmt"
 	"testing"
 	"time"
 
@@ -103,5 +104,26 @@ func TestWaitingRequestGoesOutWhenASlotFrees(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		t.Fatal("still waiting")
+	}
+}
+
+// Made-up keys must not get a budget each without end: the server would send
+// them all on to PeeringDB.
+func TestNewKeysAreRefusedWhenTheLimiterIsFull(t *testing.T) {
+	client, fake, timer := setup(t, oneNetwork)
+	for i := range peeringdb.MaxTrackedKeys {
+		if _, err := client.Network(keyed(fmt.Sprintf("key-%d", i)), 1); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := client.Network(keyed("one-too-many"), 2); !errors.Is(err, peeringdb.ErrRateLimited) {
+		t.Errorf("err = %v", err)
+	}
+	if fake.count() != peeringdb.MaxTrackedKeys {
+		t.Errorf("requests = %d", fake.count())
+	}
+	timer.Advance(time.Minute + time.Second)
+	if _, err := client.Network(keyed("one-too-many"), 2); err != nil {
+		t.Errorf("after the window: %v", err)
 	}
 }
